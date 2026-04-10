@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Deadline Arena</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; height: 100vh; display: flex; justify-content: center; align-items: center; overflow: hidden; color: #fff; background: radial-gradient(circle at 50% 10%, #3a3630 0%, #121110 100%); }
+        .hidden { display: none !important; }
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.4); z-index: 5000; display: flex; justify-content: center; align-items: center; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+        .overlay .panel { background: rgba(30, 28, 26, 0.4) !important; backdrop-filter: blur(25px) !important; -webkit-backdrop-filter: blur(25px) !important; border: 1px solid rgba(255, 255, 255, 0.15) !important; box-shadow: 0 20px 50px rgba(0,0,0,0.8) !important; }
+        .panel { background: rgba(38, 36, 33, 0.85); backdrop-filter: blur(10px); border-radius: 12px; padding: 30px; flex: 1; display: flex; flex-direction: column; box-shadow: 0 4px 15px rgba(0,0,0,0.3); min-height: 400px; border: 1px solid rgba(255, 255, 255, 0.05); }
+        #main-layout { display: flex; gap: 25px; width: 95%; max-width: 1000px; z-index: 10; }
+        .premium-nickname { color: #fff; font-size: 38px; font-weight: 900; text-align: center; margin: 0 0 20px 0; text-transform: uppercase; letter-spacing: 2px; text-shadow: 0 0 10px rgba(255, 255, 255, 0.2); }
+        .rating-box { background: rgba(30, 30, 30, 0.6); padding: 20px; border-radius: 12px; margin-bottom: 10px; text-align: center; position: relative; cursor: pointer; border: 1px solid rgba(255,255,255,0.05); transition: 0.2s; }
+        .rating-box:hover { border-color: #555; background: rgba(40, 40, 40, 0.8); }
+        .prog-bg { background: #404040; height: 12px; border-radius: 6px; overflow: hidden; margin-top: 15px; }
+        .prog-fill { background: #ffc107; height: 100%; width: 0%; transition: 0.8s; }
+        .elo-indicator { display: inline-block; width: 0; height: 0; margin-left: 10px; cursor: help; position: relative; vertical-align: middle; }
+        .elo-up { border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 12px solid #5cb85c; }
+        .elo-down { border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 12px solid #d9534f; }
+        .elo-indicator:hover::after { content: attr(data-change); position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: #000; padding: 5px 10px; border-radius: 4px; font-size: 12px; white-space: nowrap; border: 1px solid #444; z-index: 10; }
+        .btn-logout { width: 100%; padding: 12px; background: transparent; border: 2px solid #888; color: #888; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: auto; transition: 0.3s; }
+        .btn-trophy { width: 100%; padding: 10px; background: #ffc107; color: #111; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; margin-bottom: 20px; transition: 0.3s; }
+        .mode-btn { background: rgba(30, 30, 30, 0.6); border: 1px solid rgba(255,255,255,0.05); border-radius: 10px; padding: 20px; display: flex; align-items: center; cursor: pointer; color: #fff; margin-bottom: 15px; text-align: left; transition: 0.2s; }
+        .mode-btn:hover { border-color: #ff5500; background: rgba(40, 40, 40, 0.8); }
+        .status-popup { position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-150px); padding: 15px 40px; border-radius: 8px; font-weight: bold; z-index: 6000; transition: 0.5s; text-align: center; box-shadow: 0 5px 20px rgba(0,0,0,0.5); backdrop-filter: blur(10px); }
+        .status-popup.show { transform: translateX(-50%) translateY(0); }
+        .error-bg { background: rgba(217, 83, 79, 0.9); } .win-bg { background: rgba(92, 184, 92, 0.9); } .info-bg { background: rgba(79, 172, 254, 0.9); }
+        .input-style { width: 80%; padding: 15px; margin: 10px 0; background: rgba(17, 17, 17, 0.6); border: 2px solid #333; color: #fff; border-radius: 8px; text-align: center; font-size: 20px; outline: none; transition: 0.2s; }
+        .input-style:focus { border-color: #ff5500; background: rgba(17, 17, 17, 0.9); }
+        .tabs { display: flex; margin-bottom: 15px; background: rgba(17, 17, 17, 0.4); border-radius: 8px; overflow: hidden; width: 80%; margin: 0 auto 20px auto; border: 1px solid rgba(255,255,255,0.05); }
+        .tab-btn { flex: 1; padding: 15px; background: none; border: none; color: #888; font-weight: bold; cursor: pointer; font-size: 16px; transition: 0.3s; }
+        .tab-btn.active { background: rgba(79, 172, 254, 0.8); color: #fff; }
+        .score-board { display: flex; justify-content: center; gap: 40px; margin-bottom: 20px; background: rgba(30, 30, 30, 0.5); padding: 15px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.05); }
+        .player-score { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+        .player-name { font-size: 14px; color: #a59d95; font-weight: bold; text-transform: uppercase; }
+        .circles { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; max-width: 150px; }
+        .circle { width: 14px; height: 14px; border-radius: 50%; background: #404040; border: 2px solid #262421; transition: 0.3s; }
+        .circle.filled { background: #4facfe; box-shadow: 0 0 8px #4facfe; border-color: #4facfe; }
+        .loader { border: 8px solid rgba(255,255,255,0.1); border-top: 8px solid #4facfe; border-radius: 50%; width: 60px; height: 60px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .btn-cancel { width: 80%; padding: 15px; background: rgba(79, 172, 254, 0.8); color: #fff; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; margin-top: 20px; font-size: 16px; }
+        .btn-surrender { width: 80%; padding: 12px; background: transparent; color: #dc3545; border: 2px solid #dc3545; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; margin-top: 15px; font-size: 16px; }
+        .top-right { position: absolute; top: 20px; right: 30px; z-index: 100; }
+        #settings-btn { background: none; font-size: 35px; border: none; cursor: pointer; color: #fff; transition: 0.3s; opacity: 0.8; }
+        .settings-panel { position: absolute; top: 60px; right: 0; background: rgba(30, 30, 30, 0.75); backdrop-filter: blur(15px); padding: 20px; border-radius: 12px; width: 250px; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.8); }
+        .setting-group { margin-bottom: 15px; }
+        .setting-group label { display: block; font-size: 14px; color: #a59d95; margin-bottom: 5px; }
+        .setting-select { width: 100%; padding: 8px; background: rgba(17,17,17,0.8); border: 1px solid #404040; color: #fff; border-radius: 4px; outline: none; }
+        input[type="checkbox"] { accent-color: #ff5500; }
+        .trophy-path { position: relative; padding-left: 30px; border-left: 4px solid rgba(255,255,255,0.2); text-align: left; margin: 20px 0; }
+        .trophy-node { position: relative; margin-bottom: 25px; color: #a59d95; transition: 0.3s; font-size: 18px; }
+        .trophy-node::before { content: ''; position: absolute; left: -38px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #404040; border: 4px solid rgba(38,36,33,0.8); }
+        .trophy-node.reached { color: #fff; font-weight: bold; }
+        .trophy-node.reached::before { background: #ffc107; box-shadow: 0 0 10px #ffc107; }
+        .trophy-node.current { color: #4facfe; font-size: 22px; text-shadow: 0 0 10px rgba(79, 172, 254, 0.5); }
+        .trophy-node.current::before { background: #4facfe; box-shadow: 0 0 15px #4facfe; }
+    </style>
+</head>
+<body>
+    <audio id="sound-click" src="/static/click.ogg" preload="auto"></audio>
+    <div class="top-right">
+        <button id="settings-btn" onclick="toggleSettings()">⚙️</button>
+        <div id="settings-panel" class="settings-panel hidden">
+            <h4 style="margin:0 0 15px 0; color:#4facfe; font-size:18px;">Настройки</h4>
+            <div class="setting-group"><label>Подготовка к:</label><select id="set-exam" class="setting-select" onchange="saveSettings()"><option value="oge">ОГЭ (9 класс)</option><option value="ege">ЕГЭ (11 класс)</option></select></div>
+            <div class="setting-group"><label>Предмет:</label><select id="set-subject" class="setting-select" onchange="saveSettings()"><option value="math">Математика</option><option value="inf">Информатика</option></select></div>
+            <label style="cursor:pointer; display:flex; justify-content: space-between; font-size:14px; color:#a59d95; align-items: center;"><span>Звук эффектов</span><input type="checkbox" id="sound-toggle" checked onchange="updateSoundState(this)" style="width: 16px; height: 16px;"></label>
+        </div>
+    </div>
+    <div id="status-popup" class="status-popup"></div>
+    <div id="auth-overlay" class="overlay"><div class="panel" style="max-width:380px; min-height:auto; align-items:center;"><h1 style="color: #ff5500; margin-top:0;">DEADLINE ARENA</h1><input type="text" id="auth-nick" class="input-style" placeholder="Никнейм"><input type="password" id="auth-pass" class="input-style" placeholder="Пароль"><button onclick="handleAuth()" style="width:80%; padding:18px; background:rgba(40, 167, 69, 0.9); border:none; border-radius:8px; color:#fff; font-weight:bold; cursor:pointer; margin-top:10px; font-size:18px;">ИГРАТЬ</button></div></div>
+    <div id="trophy-overlay" class="overlay hidden"><div class="panel" style="max-width: 400px; align-items: center; text-align: center; min-height: auto;"><h2 style="color: #ffc107; margin-top:0;">🌟 ПУТЬ СЛАВЫ</h2><div id="trophy-list" style="width: 100%; margin: 10px 0; max-height: 400px; overflow-y: auto;"></div><button onclick="closeTrophyRoad()" class="btn-logout" style="width: 80%;">ЗАКРЫТЬ</button></div></div>
+    <div id="leaderboard-overlay" class="overlay hidden"><div class="panel" style="max-width: 400px; align-items: center; text-align: center; min-height: auto;"><h2 style="color: #ffc107; margin-top:0;">🏆 ТОП 10</h2><div id="leader-list" style="width: 100%; margin: 10px 0; text-align: left; max-height: 300px; overflow-y: auto;"></div><button onclick="closeLboard()" class="btn-logout" style="width: 80%;">ЗАКРЫТЬ</button></div></div>
+    <div id="private-overlay" class="overlay hidden"><div class="panel" style="max-width:400px; min-height:auto; text-align:center; align-items:center;"><h2 style="color: #4facfe; margin-top:0;">СВОЯ ИГРА</h2><div class="tabs"><button id="tab-create" class="tab-btn active" onclick="switchPrivateTab('create')">СОЗДАТЬ</button><button id="tab-join" class="tab-btn" onclick="switchPrivateTab('join')">ВОЙТИ</button></div><div id="form-create" style="width:100%;"><input type="text" id="create-room-name" class="input-style" placeholder="Название комнаты"><input type="password" id="create-room-pass" class="input-style" placeholder="Пароль"><select id="create-room-mode" class="input-style" style="cursor:pointer;" onchange="toggleModeSelect()"><option value="classic" selected>Классика (На очки)</option><option value="survival">Выживание (На время)</option></select><select id="create-room-target" class="input-style" style="cursor:pointer;"><option value="1">До 1 победы</option><option value="3" selected>До 3 побед</option><option value="5">До 5 побед</option><option value="10">До 10 побед</option></select><button onclick="createPrivateRoom()" style="width:80%; padding:18px; background:rgba(255, 85, 0, 0.9); border:none; border-radius:8px; color:#fff; font-weight:bold; cursor:pointer; margin-top:10px; font-size:18px;">СОЗДАТЬ</button></div><div id="form-join" class="hidden" style="width:100%;"><input type="text" id="join-room-name" class="input-style" placeholder="Название комнаты"><input type="password" id="join-room-pass" class="input-style" placeholder="Пароль"><button onclick="joinPrivateRoom()" style="width:80%; padding:18px; background:rgba(40, 167, 69, 0.9); border:none; border-radius:8px; color:#fff; font-weight:bold; cursor:pointer; margin-top:10px; font-size:18px;">ВОЙТИ</button></div><button onclick="closePrivateMenu()" class="btn-logout" style="width:80%; margin-top:20px;">НАЗАД</button></div></div>
+    <div id="waiting-area" class="overlay hidden"><div class="panel" style="max-width: 400px; min-height: auto; text-align:center; align-items:center; justify-content:center;"><div class="loader"></div><h2 style="color: #4facfe; margin-bottom: 5px;">Ожидание друга...</h2><p style="color: #aaa; margin-bottom: 5px; font-size: 14px;">Передайте название комнаты и пароль.</p><button onclick="cancelPrivate()" class="btn-cancel">ОТМЕНА</button></div></div>
+    <div id="ranked-queue-overlay" class="overlay hidden"><div class="panel" style="max-width: 350px; min-height: auto; align-items:center; justify-content:center; display: flex; flex-direction: column;"><div class="loader"></div><p style="margin: 20px 0 10px 0; color: #ccc; text-transform: uppercase; letter-spacing: 1px; font-size: 14px;">Поиск противника...</p><p id="queue-status" style="font-size: 20px; font-weight: bold; color: #ffc107; margin: 0 0 20px 0;">Ищем соперника...</p><button onclick="cancelRanked()" class="btn-cancel">ОТМЕНА</button></div></div>
+    <div id="main-layout"><div class="panel"><h1 id="user-title" class="premium-nickname">Профиль</h1><div class="rating-box" onclick="openLeaderboard()" title="Топ 10"><div style="font-size: 32px; font-weight: bold; display: flex; align-items: center; justify-content: center;">🏆 <span id="rating-val">0</span><div id="elo-tri" class="elo-indicator hidden"></div></div><div id="league-text" style="color:#a59d95; font-size:14px; margin-top:5px;">До лиги: 500</div><div class="prog-bg"><div id="rating-fill" class="prog-fill"></div></div></div><button class="btn-trophy" onclick="openTrophyRoad()">🌟 ПУТЬ СЛАВЫ</button><button onclick="location.reload()" class="btn-logout">СМЕНИТЬ АККАУНТ</button></div><div class="panel"><button class="mode-btn" onclick="startOffline()">🤖 <div style="margin-left:20px;"><h3>ТРЕНИРОВКА</h3><p>Разминка (без Elo)</p></div></button><button class="mode-btn" onclick="startOnline()">⚡ <div style="margin-left:20px;"><h3>RANKED MATCH</h3><p>Ищем равных по рейтингу</p></div></button><button class="mode-btn" style="border-left: 5px solid #ff5500;" onclick="openPrivateMenu()">🤝 <div style="margin-left:20px;"><h3>С ДРУГОМ</h3><p>Свои правила</p></div></button></div></div>
+    <div id="game-area" class="panel hidden" style="max-width: 500px; align-items: center; justify-content: center; text-align: center;"><div id="score-board" class="score-board hidden"><div class="player-score"><span class="player-name">ВЫ</span><div class="circles" id="my-circles"></div></div><div class="player-score"><span class="player-name" id="opp-name-ui">СОПЕРНИК</span><div class="circles" id="opp-circles"></div></div></div><div id="timer" style="font-size:40px; color:#ffc107; font-weight:bold; transition: 0.3s;">10:00</div><h2 id="task-text" style="font-size:22px; margin: 15px 0; line-height: 1.35; max-width: 100%;">Задание появится здесь</h2><input type="text" id="answer-input" class="input-style" placeholder="ОТВЕТ" autocomplete="off"><button id="btn-answer" onclick="checkAnswer()" style="width:80%; padding:18px; background:rgba(255, 85, 0, 0.9); border:none; border-radius:8px; color:#fff; font-weight:bold; cursor:pointer; font-size:20px; transition: 0.3s;">ОТВЕТИТЬ</button><button id="btn-surrender" onclick="surrender()" class="btn-surrender">ВЫЙТИ ИЗ ИГРЫ</button></div>
+    <script>
+        const socket = io();
+        let currentNick = "", opponentNickname = "", playerRating = 0, currentRoom = "", timerInterval, isOfflineMode = false, gameMode = 'classic', isSoundEnabled = true, offlineCorrectAnswer = "";
+        function normalizeAnswer(s) { return String(s).trim().replace(/\s/g, '').replace(',', '.').toLowerCase(); }
+        function updateSoundState(checkbox) { isSoundEnabled = checkbox.checked; }
+        function playClickSound() { if(isSoundEnabled) { const s = document.getElementById('sound-click').cloneNode(); s.volume = 0.5; s.play().catch(e => {}); } }
+        document.addEventListener('click', (e) => { if (e.target.tagName === 'BUTTON' || e.target.closest('button')) playClickSound(); });
+        function toggleSettings() { document.getElementById('settings-panel').classList.toggle('hidden'); }
+        async function saveSettings() {
+            const exam = document.getElementById('set-exam').value, sub = document.getElementById('set-subject').value;
+            if (currentNick) {
+                const res = await fetch('/update_settings', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({nickname: currentNick, exam_type: exam, subject: sub}) });
+                const data = await res.json();
+                if(data.status === "success") { playerRating = data.new_rating; updateRatingUI(); }
+            }
+        }
+        async function handleAuth() {
+            const nick = document.getElementById('auth-nick').value, pass = document.getElementById('auth-pass').value;
+            if(!nick || !pass) return showStatus("Заполни поля!", "error-bg");
+            const res = await fetch('/auth', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({nickname: nick, password: pass}) });
+            const data = await res.json();
+            if(data.status === "success") {
+                currentNick = nick; document.getElementById('auth-overlay').classList.add('hidden');
+                document.getElementById('user-title').innerText = nick; playerRating = data.rating; updateRatingUI();
+                setEloTriangle(data.last_change); document.getElementById('set-exam').value = data.exam_type || 'oge';
+                document.getElementById('set-subject').value = data.subject || 'math'; showStatus(data.message, "win-bg");
+            } else showStatus(data.message, "error-bg");
+        }
+        function setEloTriangle(change) {
+            const tri = document.getElementById('elo-tri'); tri.className = "elo-indicator";
+            if(!change || change === "0") { tri.classList.add('hidden'); return; }
+            tri.classList.remove('hidden'); tri.classList.add(change.includes('+') ? 'elo-up' : 'elo-down');
+            tri.setAttribute('data-change', change + ' Elo');
+        }
+        function updateRatingUI() {
+            document.getElementById('rating-val').innerText = playerRating;
+            const cur = playerRating % 500; document.getElementById('rating-fill').style.width = (cur/500*100)+'%';
+            document.getElementById('league-text').innerText = "До лиги: " + (500-cur);
+        }
+        function showStatus(text, bg) {
+            const p = document.getElementById('status-popup'); p.innerText = text; p.className = `status-popup show ${bg}`;
+            setTimeout(() => p.classList.remove('show'), 2500);
+        }
+        function openTrophyRoad() {
+            const nodes = [{score:0,name:"Дерево"},{score:100,name:"Медь"},{score:300,name:"Бронза"},{score:600,name:"Серебро"},{score:1000,name:"Золото"},{score:1500,name:"Платина"},{score:2000,name:"Алмаз"},{score:3000,name:"Мастер"}];
+            let html = '<div class="trophy-path">';
+            nodes.forEach(n => {
+                let cls = 'trophy-node'; if (playerRating >= n.score) cls += ' reached';
+                const next = nodes.find(x => x.score > n.score); if (playerRating >= n.score && (!next || playerRating < next.score)) cls += ' current';
+                html += `<div class="${cls}"><span>${n.score} 🏆</span> - ${n.name}</div>`;
+            });
+            html += '</div>'; document.getElementById('trophy-list').innerHTML = html; document.getElementById('trophy-overlay').classList.remove('hidden');
+        }
+        function closeTrophyRoad() { document.getElementById('trophy-overlay').classList.add('hidden'); }
+        async function openLeaderboard() {
+            const ex = document.getElementById('set-exam').value, sub = document.getElementById('set-subject').value;
+            const res = await fetch(`/get_leaderboard?exam=${ex}&subject=${sub}`);
+            const data = await res.json(); const list = document.getElementById('leader-list'); list.innerHTML = '';
+            data.forEach((p, i) => { list.innerHTML += `<div style="display:flex; justify-content:space-between; padding:10px; border-bottom:1px solid rgba(255,255,255,0.05);"><span>${i+1}. ${p.nickname}</span><span style="color:#ffc107;">${p.rating} 🏆</span></div>`; });
+            document.getElementById('leaderboard-overlay').classList.remove('hidden');
+        }
+        function closeLboard() { document.getElementById('leaderboard-overlay').classList.add('hidden'); }
+        function openPrivateMenu() { document.getElementById('private-overlay').classList.remove('hidden'); }
+        function closePrivateMenu() { document.getElementById('private-overlay').classList.add('hidden'); }
+        function switchPrivateTab(tab) {
+            document.getElementById('tab-create').classList.toggle('active', tab === 'create');
+            document.getElementById('tab-join').classList.toggle('active', tab === 'join');
+            document.getElementById('form-create').classList.toggle('hidden', tab !== 'create');
+            document.getElementById('form-join').classList.toggle('hidden', tab !== 'join');
+        }
+        function toggleModeSelect() { document.getElementById('create-room-target').classList.toggle('hidden', document.getElementById('create-room-mode').value === 'survival'); }
+        function createPrivateRoom() {
+            const n = document.getElementById('create-room-name').value, p = document.getElementById('create-room-pass').value, m = document.getElementById('create-room-mode').value, t = document.getElementById('create-room-target').value;
+            createdRoomName = n; socket.emit('create_private', {room_name: n, password: p, game_mode: m, target_score: t, nickname: currentNick});
+        }
+        function joinPrivateRoom() {
+            const n = document.getElementById('join-room-name').value, p = document.getElementById('join-room-pass').value;
+            socket.emit('join_private', {room_name: n, password: p, nickname: currentNick});
+        }
+        function cancelPrivate() { socket.emit('cancel_private', {room_name: createdRoomName}); document.getElementById('waiting-area').classList.add('hidden'); document.getElementById('main-layout').classList.remove('hidden'); }
+        socket.on('private_error', (d) => showStatus(d.message, "error-bg"));
+        socket.on('private_waiting', () => { closePrivateMenu(); document.getElementById('main-layout').classList.add('hidden'); document.getElementById('waiting-area').classList.remove('hidden'); });
+        function startOnline() { isOfflineMode = false; document.getElementById('main-layout').classList.add('hidden'); document.getElementById('ranked-queue-overlay').classList.remove('hidden'); document.getElementById('queue-status').innerText = "Ожидание..."; socket.emit('find_game', { nickname: currentNick }); }
+        function cancelRanked() { socket.emit('cancel_ranked'); document.getElementById('ranked-queue-overlay').classList.add('hidden'); document.getElementById('main-layout').classList.remove('hidden'); }
+        socket.on('queue_update', (d) => { document.getElementById('queue-status').innerText = d.count > 0 ? `В очереди: ${d.count}` : "Ищем соперника..."; });
+        function renderScore(id, target, mode) { const c = document.getElementById(id); c.innerHTML = mode === 'survival' ? '<span class="text-score">0</span>' : Array(parseInt(target)).fill('<div class="circle"></div>').join(''); }
+        function updateScore(id, s, m) { if (m === 'survival') document.getElementById(id).innerHTML = `<span class="text-score">${s}</span>`; else { const circles = document.getElementById(id).children; for(let i=0; i<circles.length; i++) circles[i].classList.toggle('filled', i < s); } }
+        function startTimer(sec) {
+            let t = sec || 600; clearInterval(timerInterval);
+            const el = document.getElementById('timer'); el.style.color = gameMode === 'survival' ? '#ff5500' : '#ffc107';
+            timerInterval = setInterval(() => {
+                t--; let m = Math.floor(t/60), s = t%60; el.innerText = `${m}:${s<10?'0'+s:s}`;
+                if(t <= 0) { clearInterval(timerInterval); document.getElementById('answer-input').disabled = true; document.getElementById('btn-answer').disabled = true; if (isOfflineMode) { showStatus("ВРЕМЯ ВЫШЛО!", "error-bg"); setTimeout(surrender, 1500); } else socket.emit('time_up', {room: currentRoom}); }
+            }, 1000);
+        }
+        async function startOffline() {
+            isOfflineMode = true; gameMode = 'classic';
+            document.getElementById('main-layout').classList.add('hidden'); document.getElementById('game-area').classList.remove('hidden'); document.getElementById('score-board').classList.add('hidden');
+            resetGameUI();
+            const ex = document.getElementById('set-exam').value, sub = document.getElementById('set-subject').value;
+            document.getElementById('task-text').innerText = 'Загрузка задания…';
+            try {
+                const res = await fetch(`/random_task?exam=${encodeURIComponent(ex)}&subject=${encodeURIComponent(sub)}`);
+                const data = await res.json();
+                document.getElementById('task-text').innerText = data.task || 'Нет задания';
+                offlineCorrectAnswer = data.answer || '';
+            } catch (e) {
+                document.getElementById('task-text').innerText = 'Не удалось получить задание. Проверьте сервер.';
+                offlineCorrectAnswer = '';
+            }
+            startTimer(120); document.getElementById('answer-input').focus();
+        }
+        function resetGameUI() { const i = document.getElementById('answer-input'), a = document.getElementById('btn-answer'), s = document.getElementById('btn-surrender'); i.disabled = false; i.value = ""; a.disabled = false; a.innerText = "ОТВЕТИТЬ"; a.style.background = "rgba(255, 85, 0, 0.9)"; s.disabled = false; s.innerText = "ВЫЙТИ ИЗ ИГРЫ"; }
+        socket.on('game_start', (d) => {
+            currentRoom = d.room; opponentNickname = d.opponent; gameMode = d.mode || 'classic';
+            document.getElementById('main-layout').classList.add('hidden'); document.getElementById('waiting-area').classList.add('hidden'); document.getElementById('private-overlay').classList.add('hidden'); document.getElementById('ranked-queue-overlay').classList.add('hidden');
+            document.getElementById('game-area').classList.remove('hidden'); document.getElementById('score-board').classList.remove('hidden');
+            document.getElementById('opp-name-ui').innerText = d.opponent.toUpperCase(); resetGameUI(); renderScore('my-circles', d.target, gameMode); renderScore('opp-circles', d.target, gameMode);
+            document.getElementById('task-text').innerText = d.task; document.getElementById('answer-input').focus(); startTimer(d.round_time || 600);
+        });
+        socket.on('next_round', (d) => {
+            updateScore('my-circles', d.scores[currentNick] || 0, gameMode); updateScore('opp-circles', d.scores[opponentNickname] || 0, gameMode);
+            document.getElementById('task-text').innerText = d.task; document.getElementById('answer-input').value = ""; document.getElementById('answer-input').focus();
+            if(d.round_time) { showStatus("РАУНД ВЗЯТ!", "info-bg"); startTimer(d.round_time); } else showStatus("РАУНД ВЗЯТ!", "info-bg");
+        });
+        socket.on('wrong_answer', () => { showStatus("ОШИБКА!", "error-bg"); document.getElementById('answer-input').value = ""; document.getElementById('answer-input').focus(); });
+        socket.on('match_over', (d) => {
+            clearInterval(timerInterval); document.getElementById('answer-input').disabled = true; document.getElementById('btn-answer').disabled = true; document.getElementById('btn-surrender').disabled = true;
+            document.getElementById('btn-answer').innerText = "МАТЧ ОКОНЧЕН"; document.getElementById('btn-answer').style.background = "#555";
+            if (d.scores) { updateScore('my-circles', d.scores[currentNick] || 0, gameMode); updateScore('opp-circles', d.scores[opponentNickname] || 0, gameMode); }
+            playerRating = d.new_rating; updateRatingUI(); setEloTriangle(d.change);
+            showStatus(d.msg || (d.result === 'win' ? "ВЫ ВЫИГРАЛИ!" : (d.result === 'tie' ? "НИЧЬЯ!" : "ВЫ ПРОИГРАЛИ!")), d.result === 'win' ? "win-bg" : "error-bg");
+            setTimeout(goBack, 2500);
+        });
+        function checkAnswer() {
+            const ans = document.getElementById('answer-input').value.trim(); if(!ans) return;
+            if(isOfflineMode) { if(normalizeAnswer(ans) === normalizeAnswer(offlineCorrectAnswer)) { showStatus("ВЕРНО!", "win-bg"); goBack(); } else showStatus("ОШИБКА!", "error-bg"); }
+            else socket.emit('submit_answer', { nickname: currentNick, answer: ans, room: currentRoom });
+        }
+        function surrender() { if(isOfflineMode) goBack(); else socket.emit('surrender'); }
+        function goBack() { isOfflineMode = false; document.getElementById('game-area').classList.add('hidden'); document.getElementById('main-layout').classList.remove('hidden'); clearInterval(timerInterval); resetGameUI(); }
+        document.getElementById("answer-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { playClickSound(); checkAnswer(); } });
+    </script>
+</body>
+</html>
