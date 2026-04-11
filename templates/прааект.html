@@ -5,26 +5,47 @@
     <title>Deadline Arena</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
     <style>
-        body { font-family: 'Segoe UI', sans-serif; margin: 0; height: 100vh; display: flex; justify-content: center; align-items: center; overflow: hidden; color: #fff; background: radial-gradient(circle at 50% 10%, #3a3630 0%, #121110 100%); }
+        html { height: 100%; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; justify-content: center; align-items: flex-start; overflow-x: hidden; overflow-y: auto; color: #fff; background: radial-gradient(circle at 50% 10%, #3a3630 0%, #121110 100%); padding: 24px 16px 48px; box-sizing: border-box; -webkit-overflow-scrolling: touch; }
         .hidden { display: none !important; }
         .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.4); z-index: 5000; display: flex; justify-content: center; align-items: center; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
         .overlay .panel { background: rgba(30, 28, 26, 0.4) !important; backdrop-filter: blur(25px) !important; -webkit-backdrop-filter: blur(25px) !important; border: 1px solid rgba(255, 255, 255, 0.15) !important; box-shadow: 0 20px 50px rgba(0,0,0,0.8) !important; }
         .panel { background: rgba(38, 36, 33, 0.85); backdrop-filter: blur(10px); border-radius: 12px; padding: 30px; flex: 1; display: flex; flex-direction: column; box-shadow: 0 4px 15px rgba(0,0,0,0.3); min-height: 400px; border: 1px solid rgba(255, 255, 255, 0.05); }
-        #main-layout { display: flex; gap: 25px; width: 95%; max-width: 1000px; z-index: 10; }
-        .premium-nickname { color: #fff; font-size: 38px; font-weight: 900; text-align: center; margin: 0 0 20px 0; text-transform: uppercase; letter-spacing: 2px; text-shadow: 0 0 10px rgba(255, 255, 255, 0.2); }
-        .rating-box { background: rgba(30, 30, 30, 0.6); padding: 20px; border-radius: 12px; margin-bottom: 10px; text-align: center; position: relative; cursor: pointer; border: 1px solid rgba(255,255,255,0.05); transition: 0.2s; }
-        .rating-box:hover { border-color: #555; background: rgba(40, 40, 40, 0.8); }
-        .prog-bg { background: #404040; height: 12px; border-radius: 6px; overflow: hidden; margin-top: 15px; }
-        .prog-fill { background: #ffc107; height: 100%; width: 0%; transition: 0.8s; }
+        #main-layout.home-shell { display: flex; gap: 22px; width: 94%; max-width: 1040px; z-index: 10; align-items: stretch; }
+        .dash-panel {
+            border-radius: 18px;
+            padding: 28px 26px;
+            background: linear-gradient(160deg, rgba(48, 45, 41, 0.92) 0%, rgba(26, 24, 22, 0.96) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            min-height: 400px;
+        }
+        .dash-panel--profile { flex: 0 0 min(340px, 32%); max-width: 380px; }
+        .dash-panel--modes { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+        .dash-panel--modes .mode-stack { flex: 1; display: flex; flex-direction: column; gap: 14px; justify-content: center; }
+        .premium-nickname { color: #fff; font-size: clamp(26px, 4vw, 36px); font-weight: 900; text-align: center; margin: 0 0 18px 0; text-transform: uppercase; letter-spacing: 0.06em; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.45); }
+        .rating-box { background: rgba(18, 17, 16, 0.65); padding: 22px; border-radius: 14px; margin-bottom: 12px; text-align: center; position: relative; cursor: pointer; border: 1px solid rgba(255,255,255,0.07); transition: 0.22s; }
+        .rating-box:hover { border-color: rgba(255, 193, 7, 0.35); background: rgba(32, 30, 28, 0.85); box-shadow: 0 0 0 1px rgba(255, 193, 7, 0.12); }
+        .prog-bg { background: rgba(0,0,0,0.35); height: 10px; border-radius: 999px; overflow: hidden; margin-top: 14px; }
+        .prog-fill { background: linear-gradient(90deg, #ff9500, #ffc107); height: 100%; width: 0%; transition: 0.8s; border-radius: 999px; }
         .elo-indicator { display: inline-block; width: 0; height: 0; margin-left: 10px; cursor: help; position: relative; vertical-align: middle; }
         .elo-up { border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 12px solid #5cb85c; }
         .elo-down { border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 12px solid #d9534f; }
         .elo-indicator:hover::after { content: attr(data-change); position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: #000; padding: 5px 10px; border-radius: 4px; font-size: 12px; white-space: nowrap; border: 1px solid #444; z-index: 10; }
-        .btn-logout { width: 100%; padding: 12px; background: transparent; border: 2px solid #888; color: #888; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: auto; transition: 0.3s; }
-        .btn-trophy { width: 100%; padding: 10px; background: #ffc107; color: #111; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; margin-bottom: 20px; transition: 0.3s; }
-        .mode-btn { background: rgba(30, 30, 30, 0.6); border: 1px solid rgba(255,255,255,0.05); border-radius: 10px; padding: 20px; display: flex; align-items: center; cursor: pointer; color: #fff; margin-bottom: 15px; text-align: left; transition: 0.2s; }
-        .mode-btn:hover { border-color: #ff5500; background: rgba(40, 40, 40, 0.8); }
-        .status-popup { position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-150px); padding: 15px 40px; border-radius: 8px; font-weight: bold; z-index: 6000; transition: 0.5s; text-align: center; box-shadow: 0 5px 20px rgba(0,0,0,0.5); backdrop-filter: blur(10px); }
+        .btn-logout { width: 100%; padding: 13px; background: transparent; border: 1px solid rgba(255,255,255,0.2); color: #a59d95; border-radius: 11px; font-weight: 700; cursor: pointer; margin-top: auto; transition: 0.25s; font-size: 13px; letter-spacing: 0.04em; }
+        .btn-logout:hover { border-color: rgba(255,255,255,0.35); color: #e8e4df; }
+        .btn-trophy { width: 100%; padding: 14px; background: linear-gradient(180deg, #ffd54a 0%, #e6a800 100%); color: #1a1408; border: none; border-radius: 11px; font-weight: 800; cursor: pointer; margin-bottom: 16px; transition: 0.2s; font-size: 14px; letter-spacing: 0.04em; box-shadow: 0 4px 16px rgba(230, 168, 0, 0.25); }
+        .btn-trophy:hover { filter: brightness(1.05); transform: translateY(-1px); }
+        .mode-btn { background: rgba(22, 21, 20, 0.75); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; padding: 18px 20px; display: flex; align-items: center; cursor: pointer; color: #fff; text-align: left; transition: 0.22s; position: relative; overflow: hidden; }
+        .mode-btn::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: rgba(255, 85, 0, 0.5); opacity: 0; transition: opacity 0.2s; }
+        .mode-btn:hover { border-color: rgba(255, 85, 0, 0.45); background: rgba(38, 35, 32, 0.9); transform: translateX(2px); }
+        .mode-btn:hover::before { opacity: 1; }
+        .mode-btn.mode-btn--friend::before { background: linear-gradient(180deg, #ff5500, #ffc107); opacity: 1; }
+        .mode-btn .mode-emoji { font-size: 28px; line-height: 1; flex-shrink: 0; }
+        .mode-btn .mode-text { margin-left: 18px; flex: 1; min-width: 0; }
+        .mode-btn .mode-text h3 { margin: 0 0 4px 0; font-size: 17px; font-weight: 800; letter-spacing: 0.02em; }
+        .mode-btn .mode-text p { margin: 0; font-size: 13px; color: #9a9288; line-height: 1.35; }
+        .status-popup { position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-150px); padding: 15px 40px; border-radius: 8px; font-weight: bold; z-index: 12000; transition: 0.5s; text-align: center; box-shadow: 0 5px 20px rgba(0,0,0,0.5); backdrop-filter: blur(10px); pointer-events: none; max-width: calc(100vw - 32px); box-sizing: border-box; }
         .status-popup.show { transform: translateX(-50%) translateY(0); }
         .error-bg { background: rgba(217, 83, 79, 0.9); } .win-bg { background: rgba(92, 184, 92, 0.9); } .info-bg { background: rgba(79, 172, 254, 0.9); }
         .input-style { width: 80%; padding: 15px; margin: 10px 0; background: rgba(17, 17, 17, 0.6); border: 2px solid #333; color: #fff; border-radius: 8px; text-align: center; font-size: 20px; outline: none; transition: 0.2s; }
@@ -42,7 +63,11 @@
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
         .btn-cancel { width: 80%; padding: 15px; background: rgba(79, 172, 254, 0.8); color: #fff; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; margin-top: 20px; font-size: 16px; }
         .btn-surrender { width: 80%; padding: 12px; background: transparent; color: #dc3545; border: 2px solid #dc3545; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; margin-top: 15px; font-size: 16px; }
-        .top-right { position: absolute; top: 20px; right: 30px; z-index: 100; }
+        .btn-skip-vote { width: 80%; padding: 10px; background: rgba(108, 117, 125, 0.35); color: #cfd2d6; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; margin-top: 12px; font-size: 14px; }
+        .btn-skip-vote:hover { border-color: #ffc107; color: #ffc107; }
+        .btn-skip-vote:disabled { opacity: 0.55; cursor: default; }
+        .btn-skip-vote.hidden { display: none !important; }
+        .top-right { position: fixed; top: 20px; right: 30px; z-index: 11000; }
         #settings-btn { background: none; font-size: 35px; border: none; cursor: pointer; color: #fff; transition: 0.3s; opacity: 0.8; }
         .settings-panel { position: absolute; top: 60px; right: 0; background: rgba(30, 30, 30, 0.75); backdrop-filter: blur(15px); padding: 20px; border-radius: 12px; width: 250px; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.8); }
         .setting-group { margin-bottom: 15px; }
@@ -56,6 +81,88 @@
         .trophy-node.reached::before { background: #ffc107; box-shadow: 0 0 10px #ffc107; }
         .trophy-node.current { color: #4facfe; font-size: 22px; text-shadow: 0 0 10px rgba(79, 172, 254, 0.5); }
         .trophy-node.current::before { background: #4facfe; box-shadow: 0 0 15px #4facfe; }
+        .task-with-img { text-align: center; max-width: 100%; }
+        .task-with-img p { margin: 0 0 10px 0; font-size: 16px; color: #ccc; }
+        .task-with-img img { max-width: 100%; max-height: 42vh; width: auto; height: auto; border-radius: 10px; border: 1px solid rgba(255,255,255,0.12); }
+        #game-area { max-width: 640px !important; }
+        #auth-overlay { z-index: 8000; background: radial-gradient(ellipse 120% 80% at 50% -20%, rgba(255, 85, 0, 0.18) 0%, transparent 55%), rgba(10, 9, 8, 0.72); align-items: flex-start; justify-content: center; padding: 24px 16px 40px; box-sizing: border-box; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+        #auth-overlay .auth-shell { width: 100%; max-width: 420px; padding: 0 20px; box-sizing: border-box; }
+        .auth-card {
+            position: relative;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            padding: 36px 32px 32px;
+            border-radius: 20px;
+            background: linear-gradient(145deg, rgba(42, 40, 38, 0.95) 0%, rgba(24, 22, 20, 0.98) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 85, 0, 0.08) inset;
+            align-items: stretch;
+        }
+        .auth-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 24px; right: 24px;
+            height: 3px;
+            border-radius: 0 0 4px 4px;
+            background: linear-gradient(90deg, transparent, #ff5500, #ffc107, #4facfe, transparent);
+            opacity: 0.85;
+        }
+        .auth-brand { text-align: center; margin-bottom: 8px; }
+        .auth-brand h1 {
+            margin: 0;
+            font-size: 28px;
+            font-weight: 800;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            background: linear-gradient(135deg, #fff 0%, #e8e4df 45%, #ffc107 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 0 40px rgba(255, 85, 0, 0.25);
+        }
+        .auth-brand p { margin: 10px 0 0; font-size: 14px; color: #8a8278; line-height: 1.45; }
+        .auth-field { margin-top: 20px; text-align: left; }
+        .auth-field label { display: block; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #a59d95; margin-bottom: 8px; }
+        .auth-input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 16px 18px;
+            background: rgba(12, 11, 10, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            color: #fff;
+            font-size: 17px;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+        }
+        .auth-input::placeholder { color: #5c5650; }
+        .auth-input:focus {
+            border-color: rgba(255, 85, 0, 0.65);
+            background: rgba(18, 16, 14, 0.9);
+            box-shadow: 0 0 0 3px rgba(255, 85, 0, 0.12);
+        }
+        .auth-submit {
+            width: 100%;
+            margin-top: 28px;
+            padding: 17px 20px;
+            border: none;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            cursor: pointer;
+            color: #111;
+            background: linear-gradient(180deg, #5dd87a 0%, #2fa050 100%);
+            box-shadow: 0 4px 20px rgba(47, 160, 80, 0.35);
+            transition: transform 0.15s, box-shadow 0.2s, filter 0.2s;
+        }
+        .auth-submit:hover { filter: brightness(1.06); box-shadow: 0 6px 28px rgba(47, 160, 80, 0.45); }
+        .auth-submit:active { transform: scale(0.98); }
+        .auth-submit:disabled { opacity: 0.65; cursor: not-allowed; filter: grayscale(0.2); transform: none; }
+        .auth-input:disabled { opacity: 0.6; cursor: not-allowed; }
+        .auth-hint { margin-top: 18px; text-align: center; font-size: 12px; color: #6b6560; line-height: 1.5; }
     </style>
 </head>
 <body>
@@ -70,17 +177,127 @@
         </div>
     </div>
     <div id="status-popup" class="status-popup"></div>
-    <div id="auth-overlay" class="overlay"><div class="panel" style="max-width:380px; min-height:auto; align-items:center;"><h1 style="color: #ff5500; margin-top:0;">DEADLINE ARENA</h1><input type="text" id="auth-nick" class="input-style" placeholder="Никнейм"><input type="password" id="auth-pass" class="input-style" placeholder="Пароль"><button onclick="handleAuth()" style="width:80%; padding:18px; background:rgba(40, 167, 69, 0.9); border:none; border-radius:8px; color:#fff; font-weight:bold; cursor:pointer; margin-top:10px; font-size:18px;">ИГРАТЬ</button></div></div>
+    <div id="auth-overlay" class="overlay">
+        <div class="auth-shell">
+            <div class="auth-card">
+                <div class="auth-brand">
+                    <h1>Deadline Arena</h1>
+                    <p>Войдите или создайте аккаунт — один пароль навсегда привязан к нику.</p>
+                </div>
+                <div class="auth-field">
+                    <label for="auth-nick">Никнейм</label>
+                    <input type="text" id="auth-nick" class="auth-input" placeholder="Как вас называть в рейтинге" autocomplete="username" maxlength="32">
+                </div>
+                <div class="auth-field">
+                    <label for="auth-pass">Пароль</label>
+                    <input type="password" id="auth-pass" class="auth-input" placeholder="Придумайте или введите свой" autocomplete="current-password" maxlength="64">
+                </div>
+                <button type="button" class="auth-submit" onclick="handleAuth()">Войти в арену</button>
+                <p class="auth-hint">Нет аккаунта — сервер создаст его автоматически при первом входе.</p>
+            </div>
+        </div>
+    </div>
     <div id="trophy-overlay" class="overlay hidden"><div class="panel" style="max-width: 400px; align-items: center; text-align: center; min-height: auto;"><h2 style="color: #ffc107; margin-top:0;">🌟 ПУТЬ СЛАВЫ</h2><div id="trophy-list" style="width: 100%; margin: 10px 0; max-height: 400px; overflow-y: auto;"></div><button onclick="closeTrophyRoad()" class="btn-logout" style="width: 80%;">ЗАКРЫТЬ</button></div></div>
     <div id="leaderboard-overlay" class="overlay hidden"><div class="panel" style="max-width: 400px; align-items: center; text-align: center; min-height: auto;"><h2 style="color: #ffc107; margin-top:0;">🏆 ТОП 10</h2><div id="leader-list" style="width: 100%; margin: 10px 0; text-align: left; max-height: 300px; overflow-y: auto;"></div><button onclick="closeLboard()" class="btn-logout" style="width: 80%;">ЗАКРЫТЬ</button></div></div>
     <div id="private-overlay" class="overlay hidden"><div class="panel" style="max-width:400px; min-height:auto; text-align:center; align-items:center;"><h2 style="color: #4facfe; margin-top:0;">СВОЯ ИГРА</h2><div class="tabs"><button id="tab-create" class="tab-btn active" onclick="switchPrivateTab('create')">СОЗДАТЬ</button><button id="tab-join" class="tab-btn" onclick="switchPrivateTab('join')">ВОЙТИ</button></div><div id="form-create" style="width:100%;"><input type="text" id="create-room-name" class="input-style" placeholder="Название комнаты"><input type="password" id="create-room-pass" class="input-style" placeholder="Пароль"><select id="create-room-mode" class="input-style" style="cursor:pointer;" onchange="toggleModeSelect()"><option value="classic" selected>Классика (На очки)</option><option value="survival">Выживание (На время)</option></select><select id="create-room-target" class="input-style" style="cursor:pointer;"><option value="1">До 1 победы</option><option value="3" selected>До 3 побед</option><option value="5">До 5 побед</option><option value="10">До 10 побед</option></select><button onclick="createPrivateRoom()" style="width:80%; padding:18px; background:rgba(255, 85, 0, 0.9); border:none; border-radius:8px; color:#fff; font-weight:bold; cursor:pointer; margin-top:10px; font-size:18px;">СОЗДАТЬ</button></div><div id="form-join" class="hidden" style="width:100%;"><input type="text" id="join-room-name" class="input-style" placeholder="Название комнаты"><input type="password" id="join-room-pass" class="input-style" placeholder="Пароль"><button onclick="joinPrivateRoom()" style="width:80%; padding:18px; background:rgba(40, 167, 69, 0.9); border:none; border-radius:8px; color:#fff; font-weight:bold; cursor:pointer; margin-top:10px; font-size:18px;">ВОЙТИ</button></div><button onclick="closePrivateMenu()" class="btn-logout" style="width:80%; margin-top:20px;">НАЗАД</button></div></div>
     <div id="waiting-area" class="overlay hidden"><div class="panel" style="max-width: 400px; min-height: auto; text-align:center; align-items:center; justify-content:center;"><div class="loader"></div><h2 style="color: #4facfe; margin-bottom: 5px;">Ожидание друга...</h2><p style="color: #aaa; margin-bottom: 5px; font-size: 14px;">Передайте название комнаты и пароль.</p><button onclick="cancelPrivate()" class="btn-cancel">ОТМЕНА</button></div></div>
     <div id="ranked-queue-overlay" class="overlay hidden"><div class="panel" style="max-width: 350px; min-height: auto; align-items:center; justify-content:center; display: flex; flex-direction: column;"><div class="loader"></div><p style="margin: 20px 0 10px 0; color: #ccc; text-transform: uppercase; letter-spacing: 1px; font-size: 14px;">Поиск противника...</p><p id="queue-status" style="font-size: 20px; font-weight: bold; color: #ffc107; margin: 0 0 20px 0;">Ищем соперника...</p><button onclick="cancelRanked()" class="btn-cancel">ОТМЕНА</button></div></div>
-    <div id="main-layout"><div class="panel"><h1 id="user-title" class="premium-nickname">Профиль</h1><div class="rating-box" onclick="openLeaderboard()" title="Топ 10"><div style="font-size: 32px; font-weight: bold; display: flex; align-items: center; justify-content: center;">🏆 <span id="rating-val">0</span><div id="elo-tri" class="elo-indicator hidden"></div></div><div id="league-text" style="color:#a59d95; font-size:14px; margin-top:5px;">До лиги: 500</div><div class="prog-bg"><div id="rating-fill" class="prog-fill"></div></div></div><button class="btn-trophy" onclick="openTrophyRoad()">🌟 ПУТЬ СЛАВЫ</button><button onclick="location.reload()" class="btn-logout">СМЕНИТЬ АККАУНТ</button></div><div class="panel"><button class="mode-btn" onclick="startOffline()">🤖 <div style="margin-left:20px;"><h3>ТРЕНИРОВКА</h3><p>Разминка (без Elo)</p></div></button><button class="mode-btn" onclick="startOnline()">⚡ <div style="margin-left:20px;"><h3>RANKED MATCH</h3><p>Ищем равных по рейтингу</p></div></button><button class="mode-btn" style="border-left: 5px solid #ff5500;" onclick="openPrivateMenu()">🤝 <div style="margin-left:20px;"><h3>С ДРУГОМ</h3><p>Свои правила</p></div></button></div></div>
-    <div id="game-area" class="panel hidden" style="max-width: 500px; align-items: center; justify-content: center; text-align: center;"><div id="score-board" class="score-board hidden"><div class="player-score"><span class="player-name">ВЫ</span><div class="circles" id="my-circles"></div></div><div class="player-score"><span class="player-name" id="opp-name-ui">СОПЕРНИК</span><div class="circles" id="opp-circles"></div></div></div><div id="timer" style="font-size:40px; color:#ffc107; font-weight:bold; transition: 0.3s;">10:00</div><h2 id="task-text" style="font-size:22px; margin: 15px 0; line-height: 1.35; max-width: 100%;">Задание появится здесь</h2><input type="text" id="answer-input" class="input-style" placeholder="ОТВЕТ" autocomplete="off"><button id="btn-answer" onclick="checkAnswer()" style="width:80%; padding:18px; background:rgba(255, 85, 0, 0.9); border:none; border-radius:8px; color:#fff; font-weight:bold; cursor:pointer; font-size:20px; transition: 0.3s;">ОТВЕТИТЬ</button><button id="btn-surrender" onclick="surrender()" class="btn-surrender">ВЫЙТИ ИЗ ИГРЫ</button></div>
+    <div id="main-layout" class="home-shell">
+        <div class="panel dash-panel dash-panel--profile">
+            <h1 id="user-title" class="premium-nickname">Профиль</h1>
+            <div class="rating-box" onclick="openLeaderboard()" title="Топ 10">
+                <div style="font-size: 32px; font-weight: bold; display: flex; align-items: center; justify-content: center;">🏆 <span id="rating-val">0</span><div id="elo-tri" class="elo-indicator hidden"></div></div>
+                <div id="league-text" style="color:#a59d95; font-size:14px; margin-top:5px;">До лиги: 500</div>
+                <div class="prog-bg"><div id="rating-fill" class="prog-fill"></div></div>
+            </div>
+            <button type="button" class="btn-trophy" onclick="openTrophyRoad()">🌟 ПУТЬ СЛАВЫ</button>
+            <button type="button" onclick="location.reload()" class="btn-logout">СМЕНИТЬ АККАУНТ</button>
+        </div>
+        <div class="panel dash-panel dash-panel--modes">
+            <div class="mode-stack">
+                <button type="button" class="mode-btn" onclick="startOffline()"><span class="mode-emoji" aria-hidden="true">🤖</span><div class="mode-text"><h3>ТРЕНИРОВКА</h3><p>Разминка (без Elo)</p></div></button>
+                <button type="button" class="mode-btn" onclick="startOnline()"><span class="mode-emoji" aria-hidden="true">⚡</span><div class="mode-text"><h3>RANKED MATCH</h3><p>Ищем равных по рейтингу</p></div></button>
+                <button type="button" class="mode-btn mode-btn--friend" onclick="openPrivateMenu()"><span class="mode-emoji" aria-hidden="true">🤝</span><div class="mode-text"><h3>С ДРУГОМ</h3><p>Своя комната и правила</p></div></button>
+            </div>
+        </div>
+    </div>
+    <div id="game-area" class="panel hidden" style="max-width: 500px; align-items: center; justify-content: center; text-align: center;"><div id="score-board" class="score-board hidden"><div class="player-score"><span class="player-name">ВЫ</span><div class="circles" id="my-circles"></div></div><div class="player-score"><span class="player-name" id="opp-name-ui">СОПЕРНИК</span><div class="circles" id="opp-circles"></div></div></div><div id="timer" style="font-size:40px; color:#ffc107; font-weight:bold; transition: 0.3s;">10:00</div><div id="task-text" style="font-size:22px; margin: 15px 0; line-height: 1.35; max-width: 100%; font-weight: 600;">Задание появится здесь</div><input type="text" id="answer-input" class="input-style" placeholder="ОТВЕТ" autocomplete="off"><button id="btn-answer" onclick="checkAnswer()" style="width:80%; padding:18px; background:rgba(255, 85, 0, 0.9); border:none; border-radius:8px; color:#fff; font-weight:bold; cursor:pointer; font-size:20px; transition: 0.3s;">ОТВЕТИТЬ</button><button type="button" id="btn-skip-vote" class="btn-skip-vote hidden" onclick="voteSkipQuestion()">Пропустить вопрос (нужны оба игрока)</button><button id="btn-surrender" onclick="surrender()" class="btn-surrender">ВЫЙТИ ИЗ ИГРЫ</button></div>
     <script>
         const socket = io();
-        let currentNick = "", opponentNickname = "", playerRating = 0, currentRoom = "", timerInterval, isOfflineMode = false, gameMode = 'classic', isSoundEnabled = true, offlineCorrectAnswer = "";
+        let currentNick = "", opponentNickname = "", playerRating = 0, currentRoom = "", timerInterval, isOfflineMode = false, gameMode = 'classic', isSoundEnabled = true, offlineCorrectAnswer = "", createdRoomName = "";
+        let answerCooldownTimer = null, answerCooldownActive = false, authCooldownTimer = null;
+        function clearAnswerCooldown() {
+            clearTimeout(answerCooldownTimer);
+            answerCooldownTimer = null;
+            if (!answerCooldownActive) return;
+            answerCooldownActive = false;
+            const i = document.getElementById('answer-input'), a = document.getElementById('btn-answer');
+            if (a.innerText === 'МАТЧ ОКОНЧЕН') return;
+            i.disabled = false;
+            a.disabled = false;
+            a.innerText = 'ОТВЕТИТЬ';
+            a.style.background = 'rgba(255, 85, 0, 0.9)';
+        }
+        function startAnswerCooldown() {
+            clearTimeout(answerCooldownTimer);
+            answerCooldownTimer = null;
+            answerCooldownActive = true;
+            const i = document.getElementById('answer-input'), a = document.getElementById('btn-answer');
+            i.value = '';
+            i.disabled = true;
+            a.disabled = true;
+            let left = 5;
+            function tick() {
+                if (left <= 0) {
+                    answerCooldownActive = false;
+                    const aEl = document.getElementById('btn-answer');
+                    if (aEl.innerText === 'МАТЧ ОКОНЧЕН') return;
+                    i.disabled = false;
+                    aEl.disabled = false;
+                    aEl.innerText = 'ОТВЕТИТЬ';
+                    aEl.style.background = 'rgba(255, 85, 0, 0.9)';
+                    i.focus();
+                    return;
+                }
+                a.innerText = 'Подождите ' + left + ' с';
+                a.style.background = '#555';
+                left--;
+                answerCooldownTimer = setTimeout(tick, 1000);
+            }
+            tick();
+        }
+        function startAuthCooldown() {
+            clearTimeout(authCooldownTimer);
+            const btn = document.querySelector('.auth-submit'), nick = document.getElementById('auth-nick'), pass = document.getElementById('auth-pass');
+            btn.disabled = true;
+            nick.disabled = true;
+            pass.disabled = true;
+            let left = 5;
+            function tick() {
+                if (left <= 0) {
+                    btn.disabled = false;
+                    nick.disabled = false;
+                    pass.disabled = false;
+                    btn.textContent = 'Войти в арену';
+                    return;
+                }
+                btn.textContent = 'Подождите ' + left + ' с';
+                left--;
+                authCooldownTimer = setTimeout(tick, 1000);
+            }
+            tick();
+        }
+        function leaveRankedQueueUI() {
+            socket.emit('cancel_ranked');
+            document.getElementById('ranked-queue-overlay').classList.add('hidden');
+        }
+        function cancelPrivateWaitingIfAny() {
+            if (createdRoomName) {
+                socket.emit('cancel_private', { room_name: createdRoomName });
+                createdRoomName = '';
+            }
+            document.getElementById('waiting-area').classList.add('hidden');
+        }
         function normalizeAnswer(s) { return String(s).trim().replace(/\s/g, '').replace(',', '.').toLowerCase(); }
         function updateSoundState(checkbox) { isSoundEnabled = checkbox.checked; }
         function playClickSound() { if(isSoundEnabled) { const s = document.getElementById('sound-click').cloneNode(); s.volume = 0.5; s.play().catch(e => {}); } }
@@ -95,16 +312,20 @@
             }
         }
         async function handleAuth() {
+            const submitBtn = document.querySelector('.auth-submit');
+            if (submitBtn.disabled) return;
             const nick = document.getElementById('auth-nick').value, pass = document.getElementById('auth-pass').value;
-            if(!nick || !pass) return showStatus("Заполни поля!", "error-bg");
+            if(!nick || !pass) { showStatus("Заполни поля!", "error-bg"); return; }
             const res = await fetch('/auth', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({nickname: nick, password: pass}) });
             const data = await res.json();
             if(data.status === "success") {
+                clearTimeout(authCooldownTimer);
+                authCooldownTimer = null;
                 currentNick = nick; document.getElementById('auth-overlay').classList.add('hidden');
                 document.getElementById('user-title').innerText = nick; playerRating = data.rating; updateRatingUI();
                 setEloTriangle(data.last_change); document.getElementById('set-exam').value = data.exam_type || 'oge';
                 document.getElementById('set-subject').value = data.subject || 'math'; showStatus(data.message, "win-bg");
-            } else showStatus(data.message, "error-bg");
+            } else { showStatus(data.message, "error-bg"); startAuthCooldown(); }
         }
         function setEloTriangle(change) {
             const tri = document.getElementById('elo-tri'); tri.className = "elo-indicator";
@@ -140,7 +361,11 @@
             document.getElementById('leaderboard-overlay').classList.remove('hidden');
         }
         function closeLboard() { document.getElementById('leaderboard-overlay').classList.add('hidden'); }
-        function openPrivateMenu() { document.getElementById('private-overlay').classList.remove('hidden'); }
+        function openPrivateMenu() {
+            leaveRankedQueueUI();
+            document.getElementById('main-layout').classList.remove('hidden');
+            document.getElementById('private-overlay').classList.remove('hidden');
+        }
         function closePrivateMenu() { document.getElementById('private-overlay').classList.add('hidden'); }
         function switchPrivateTab(tab) {
             document.getElementById('tab-create').classList.toggle('active', tab === 'create');
@@ -157,11 +382,30 @@
             const n = document.getElementById('join-room-name').value, p = document.getElementById('join-room-pass').value;
             socket.emit('join_private', {room_name: n, password: p, nickname: currentNick});
         }
-        function cancelPrivate() { socket.emit('cancel_private', {room_name: createdRoomName}); document.getElementById('waiting-area').classList.add('hidden'); document.getElementById('main-layout').classList.remove('hidden'); }
+        function cancelPrivate() {
+            if (createdRoomName) socket.emit('cancel_private', { room_name: createdRoomName });
+            createdRoomName = '';
+            document.getElementById('waiting-area').classList.add('hidden');
+            document.getElementById('main-layout').classList.remove('hidden');
+        }
         socket.on('private_error', (d) => showStatus(d.message, "error-bg"));
-        socket.on('private_waiting', () => { closePrivateMenu(); document.getElementById('main-layout').classList.add('hidden'); document.getElementById('waiting-area').classList.remove('hidden'); });
-        function startOnline() { isOfflineMode = false; document.getElementById('main-layout').classList.add('hidden'); document.getElementById('ranked-queue-overlay').classList.remove('hidden'); document.getElementById('queue-status').innerText = "Ожидание..."; socket.emit('find_game', { nickname: currentNick }); }
-        function cancelRanked() { socket.emit('cancel_ranked'); document.getElementById('ranked-queue-overlay').classList.add('hidden'); document.getElementById('main-layout').classList.remove('hidden'); }
+        socket.on('private_waiting', () => {
+            leaveRankedQueueUI();
+            closePrivateMenu();
+            document.getElementById('main-layout').classList.add('hidden');
+            document.getElementById('waiting-area').classList.remove('hidden');
+        });
+        function startOnline() {
+            isOfflineMode = false;
+            cancelPrivateWaitingIfAny();
+            document.getElementById('private-overlay').classList.add('hidden');
+            socket.emit('cancel_ranked');
+            document.getElementById('main-layout').classList.add('hidden');
+            document.getElementById('ranked-queue-overlay').classList.remove('hidden');
+            document.getElementById('queue-status').innerText = "Ожидание...";
+            socket.emit('find_game', { nickname: currentNick });
+        }
+        function cancelRanked() { leaveRankedQueueUI(); document.getElementById('main-layout').classList.remove('hidden'); }
         socket.on('queue_update', (d) => { document.getElementById('queue-status').innerText = d.count > 0 ? `В очереди: ${d.count}` : "Ищем соперника..."; });
         function renderScore(id, target, mode) { const c = document.getElementById(id); c.innerHTML = mode === 'survival' ? '<span class="text-score">0</span>' : Array(parseInt(target)).fill('<div class="circle"></div>').join(''); }
         function updateScore(id, s, m) { if (m === 'survival') document.getElementById(id).innerHTML = `<span class="text-score">${s}</span>`; else { const circles = document.getElementById(id).children; for(let i=0; i<circles.length; i++) circles[i].classList.toggle('filled', i < s); } }
@@ -175,37 +419,85 @@
         }
         async function startOffline() {
             isOfflineMode = true; gameMode = 'classic';
+            leaveRankedQueueUI();
+            cancelPrivateWaitingIfAny();
+            document.getElementById('private-overlay').classList.add('hidden');
             document.getElementById('main-layout').classList.add('hidden'); document.getElementById('game-area').classList.remove('hidden'); document.getElementById('score-board').classList.add('hidden');
+            document.getElementById('btn-skip-vote').classList.add('hidden');
             resetGameUI();
             const ex = document.getElementById('set-exam').value, sub = document.getElementById('set-subject').value;
-            document.getElementById('task-text').innerText = 'Загрузка задания…';
+            setTaskContent('Загрузка задания…');
             try {
                 const res = await fetch(`/random_task?exam=${encodeURIComponent(ex)}&subject=${encodeURIComponent(sub)}`);
                 const data = await res.json();
-                document.getElementById('task-text').innerText = data.task || 'Нет задания';
+                setTaskContent(data.task || 'Нет задания');
                 offlineCorrectAnswer = data.answer || '';
             } catch (e) {
-                document.getElementById('task-text').innerText = 'Не удалось получить задание. Проверьте сервер.';
+                setTaskContent('Не удалось получить задание. Проверьте сервер.');
                 offlineCorrectAnswer = '';
             }
             startTimer(120); document.getElementById('answer-input').focus();
         }
-        function resetGameUI() { const i = document.getElementById('answer-input'), a = document.getElementById('btn-answer'), s = document.getElementById('btn-surrender'); i.disabled = false; i.value = ""; a.disabled = false; a.innerText = "ОТВЕТИТЬ"; a.style.background = "rgba(255, 85, 0, 0.9)"; s.disabled = false; s.innerText = "ВЫЙТИ ИЗ ИГРЫ"; }
+        function setTaskContent(htmlOrText) {
+            const el = document.getElementById('task-text');
+            if (typeof htmlOrText === 'string' && (htmlOrText.indexOf('<') !== -1)) el.innerHTML = htmlOrText;
+            else { el.textContent = htmlOrText; }
+        }
+        function resetSkipVoteUI() {
+            const b = document.getElementById('btn-skip-vote');
+            if (!b) return;
+            b.disabled = false;
+            b.textContent = 'Пропустить вопрос (нужны оба игрока)';
+        }
+        function voteSkipQuestion() {
+            if (isOfflineMode || !currentRoom || !currentNick) return;
+            socket.emit('vote_skip', { room: currentRoom, nickname: currentNick });
+        }
+        function resetGameUI() {
+            clearAnswerCooldown();
+            const i = document.getElementById('answer-input'), a = document.getElementById('btn-answer'), s = document.getElementById('btn-surrender');
+            i.disabled = false; i.value = ""; a.disabled = false; a.innerText = "ОТВЕТИТЬ"; a.style.background = "rgba(255, 85, 0, 0.9)";
+            s.disabled = false; s.innerText = "ВЫЙТИ ИЗ ИГРЫ";
+            resetSkipVoteUI();
+        }
         socket.on('game_start', (d) => {
+            isOfflineMode = false;
             currentRoom = d.room; opponentNickname = d.opponent; gameMode = d.mode || 'classic';
             document.getElementById('main-layout').classList.add('hidden'); document.getElementById('waiting-area').classList.add('hidden'); document.getElementById('private-overlay').classList.add('hidden'); document.getElementById('ranked-queue-overlay').classList.add('hidden');
             document.getElementById('game-area').classList.remove('hidden'); document.getElementById('score-board').classList.remove('hidden');
             document.getElementById('opp-name-ui').innerText = d.opponent.toUpperCase(); resetGameUI(); renderScore('my-circles', d.target, gameMode); renderScore('opp-circles', d.target, gameMode);
-            document.getElementById('task-text').innerText = d.task; document.getElementById('answer-input').focus(); startTimer(d.round_time || 600);
+            document.getElementById('btn-skip-vote').classList.remove('hidden');
+            setTaskContent(d.task); document.getElementById('answer-input').focus(); startTimer(d.round_time || 600);
         });
         socket.on('next_round', (d) => {
+            clearAnswerCooldown();
             updateScore('my-circles', d.scores[currentNick] || 0, gameMode); updateScore('opp-circles', d.scores[opponentNickname] || 0, gameMode);
-            document.getElementById('task-text').innerText = d.task; document.getElementById('answer-input').value = ""; document.getElementById('answer-input').focus();
-            if(d.round_time) { showStatus("РАУНД ВЗЯТ!", "info-bg"); startTimer(d.round_time); } else showStatus("РАУНД ВЗЯТ!", "info-bg");
+            resetSkipVoteUI();
+            const ansIn = document.getElementById('answer-input');
+            ansIn.disabled = false;
+            document.getElementById('btn-answer').disabled = false;
+            document.getElementById('btn-answer').innerText = 'ОТВЕТИТЬ';
+            document.getElementById('btn-answer').style.background = 'rgba(255, 85, 0, 0.9)';
+            setTaskContent(d.task); ansIn.value = ""; ansIn.focus();
+            if (d.skipped) {
+                showStatus('Вопрос пропущен по обоюдному голосованию. Очки не изменились.', 'info-bg');
+                if (d.round_time) startTimer(d.round_time);
+            } else if (d.round_time) { showStatus("РАУНД ВЗЯТ!", "info-bg"); startTimer(d.round_time); } else showStatus("РАУНД ВЗЯТ!", "info-bg");
         });
-        socket.on('wrong_answer', () => { showStatus("ОШИБКА!", "error-bg"); document.getElementById('answer-input').value = ""; document.getElementById('answer-input').focus(); });
+        socket.on('skip_vote_update', (d) => {
+            const b = document.getElementById('btn-skip-vote');
+            if (!b || b.classList.contains('hidden')) return;
+            const n = (d.voted || []).length, need = d.need || 2;
+            b.textContent = `Пропуск: ${n}/${need} (оба — новый вопрос)`;
+            if ((d.voted || []).includes(currentNick)) b.disabled = true;
+        });
+        socket.on('wrong_answer', () => { showStatus("ОШИБКА!", "error-bg"); startAnswerCooldown(); });
         socket.on('match_over', (d) => {
+            clearTimeout(answerCooldownTimer);
+            answerCooldownTimer = null;
+            answerCooldownActive = false;
             clearInterval(timerInterval); document.getElementById('answer-input').disabled = true; document.getElementById('btn-answer').disabled = true; document.getElementById('btn-surrender').disabled = true;
+            const sk = document.getElementById('btn-skip-vote'); sk.classList.add('hidden'); sk.disabled = true;
             document.getElementById('btn-answer').innerText = "МАТЧ ОКОНЧЕН"; document.getElementById('btn-answer').style.background = "#555";
             if (d.scores) { updateScore('my-circles', d.scores[currentNick] || 0, gameMode); updateScore('opp-circles', d.scores[opponentNickname] || 0, gameMode); }
             playerRating = d.new_rating; updateRatingUI(); setEloTriangle(d.change);
@@ -213,13 +505,25 @@
             setTimeout(goBack, 2500);
         });
         function checkAnswer() {
-            const ans = document.getElementById('answer-input').value.trim(); if(!ans) return;
-            if(isOfflineMode) { if(normalizeAnswer(ans) === normalizeAnswer(offlineCorrectAnswer)) { showStatus("ВЕРНО!", "win-bg"); goBack(); } else showStatus("ОШИБКА!", "error-bg"); }
-            else socket.emit('submit_answer', { nickname: currentNick, answer: ans, room: currentRoom });
+            const inp = document.getElementById('answer-input');
+            if (inp.disabled) return;
+            const ans = inp.value.trim(); if(!ans) return;
+            if(isOfflineMode) {
+                if(normalizeAnswer(ans) === normalizeAnswer(offlineCorrectAnswer)) { showStatus("ВЕРНО!", "win-bg"); goBack(); }
+                else { showStatus("ОШИБКА!", "error-bg"); startAnswerCooldown(); }
+            } else socket.emit('submit_answer', { nickname: currentNick, answer: ans, room: currentRoom });
         }
         function surrender() { if(isOfflineMode) goBack(); else socket.emit('surrender'); }
-        function goBack() { isOfflineMode = false; document.getElementById('game-area').classList.add('hidden'); document.getElementById('main-layout').classList.remove('hidden'); clearInterval(timerInterval); resetGameUI(); }
+        function goBack() {
+            isOfflineMode = false;
+            document.getElementById('game-area').classList.add('hidden');
+            document.getElementById('main-layout').classList.remove('hidden');
+            const sk = document.getElementById('btn-skip-vote'); sk.classList.add('hidden'); sk.disabled = false;
+            clearInterval(timerInterval); resetGameUI();
+        }
         document.getElementById("answer-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { playClickSound(); checkAnswer(); } });
+        document.getElementById("auth-nick").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("auth-pass").focus(); } });
+        document.getElementById("auth-pass").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); handleAuth(); } });
     </script>
 </body>
 </html>

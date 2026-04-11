@@ -1,5 +1,6 @@
 import sqlite3
 import random
+import re
 import uuid
 import time
 import math
@@ -164,16 +165,6 @@ def _oge_math_discount():
     return _oge_math_percent_of()
 
 
-def _oge_math_gcd_lcm():
-    if random.random() < 0.5:
-        a, b = random.randint(12, 72), random.randint(12, 72)
-        return f"ОГЭ (математика). НОД({a}, {b}) = ?", str(math.gcd(a, b))
-    a, b = random.randint(4, 22), random.randint(4, 22)
-    g = math.gcd(a, b)
-    lcm = a * b // g
-    return f"ОГЭ (математика). НОК({a}, {b}) = ?", str(lcm)
-
-
 def _oge_math_arith():
     op = random.choice(["+", "−"])
     if op == "+":
@@ -182,6 +173,93 @@ def _oge_math_arith():
     a = random.randint(40, 99)
     b = random.randint(10, a - 1)
     return f"ОГЭ (математика). Вычислите: {a} − {b}.", str(a - b)
+
+
+def _oge_math_n6_rational():
+    """ОГЭ №6 — дроби / рациональные выражения (упрощённо)."""
+    a, b, c = random.randint(2, 9), random.randint(2, 9), random.randint(2, 9)
+    num = a * c + b
+    den = b * c
+    g = math.gcd(num, den)
+    num, den = num // g, den // g
+    return (
+        f"ОГЭ (математика), задание 6. Упростите и запишите результат обыкновенной дробью a/b без пробелов: ({a}/{b}) + 1/{c}. Ответ в виде a/b.",
+        f"{num}/{den}",
+    )
+
+
+def _oge_math_n8_quadratic():
+    """ОГЭ №8 — квадратное уравнение (целые корни)."""
+    x1, x2 = random.randint(1, 9), random.randint(-9, -1)
+    s, pr = x1 + x2, x1 * x2
+    big = max(x1, x2)
+    return (
+        f"ОГЭ (математика), задание 8. Корни x² − {s}x + {pr} = 0 целые. Укажите больший корень.",
+        str(big),
+    )
+
+
+def _oge_math_n9_word():
+    """ОГЭ №9 — текстовая задача (движение)."""
+    v1, v2 = random.randint(40, 70), random.randint(40, 70)
+    t = random.randint(2, 5)
+    dist = (v1 + v2) * t
+    return (
+        f"ОГЭ (математика), задание 9. Из двух городов навстречу выехали автомобили со скоростями {v1} и {v2} км/ч. Через {t} ч они встретятся. Найдите расстояние между городами (км).",
+        str(dist),
+    )
+
+
+def _oge_math_n10_geometry():
+    """ОГЭ №10 — планиметрия (простейшие)."""
+    if random.random() < 0.5:
+        a, b, c = random.randint(3, 12), random.randint(4, 13), random.randint(5, 14)
+        if a + b <= c or a + c <= b or b + c <= a:
+            return _oge_math_n10_geometry()
+        p = a + b + c
+        return (
+            f"ОГЭ (математика), задание 10. Треугольник со сторонами {a}, {b}, {c}. Найдите периметр.",
+            str(p),
+        )
+    r = random.randint(3, 18)
+    return f"ОГЭ (математика), задание 10. Окружность радиуса {r}. Длина окружности C = 2πr, π≈3.14. Найдите C (округлите до целого).", str(int(round(2 * 3.14 * r)))
+
+
+def _oge_math_n12_statistics():
+    """ОГЭ №12 — среднее арифметическое."""
+    xs = [random.randint(2, 20) for _ in range(random.randint(4, 7))]
+    avg = sum(xs) / len(xs)
+    if abs(avg - round(avg)) < 1e-9:
+        ans = str(int(round(avg)))
+    else:
+        ans = str(round(avg, 2)).rstrip("0").rstrip(".")
+    return (
+        f"ОГЭ (математика), задание 12. Среднее арифметическое чисел {', '.join(map(str, xs))} (целое или десятичное через точку).",
+        ans,
+    )
+
+
+def _oge_math_n13_logic():
+    """ОГЭ №13 — логика / делимость."""
+    for _ in range(25):
+        n = random.choice([12, 18, 24, 30, 36, 42, 48, 60])
+        divs = [d for d in (2, 3, 4, 5, 6, 9, 10) if n % d == 0 and d != 7]
+        if divs:
+            d = random.choice(divs)
+            return f"ОГЭ (математика), задание 13. Число {n} делится нацело на какое из чисел: 7 или {d}? В ответе запишите это число.", str(d)
+    return _oge_math_arith()
+
+
+def _oge_math_n19_coords():
+    """ОГЭ №19 — координаты (расстояние)."""
+    x1, y1 = random.randint(0, 8), random.randint(0, 8)
+    x2, y2 = random.randint(0, 8), random.randint(0, 8)
+    d2 = (x1 - x2) ** 2 + (y1 - y2) ** 2
+    d = int(round(math.sqrt(d2)))
+    return (
+        f"ОГЭ (математика), задание 19. Расстояние между точками ({x1};{y1}) и ({x2};{y2}) на координатной плоскости (округлите до целого).",
+        str(d),
+    )
 
 
 def _ege_math_power():
@@ -226,6 +304,50 @@ def _ege_math_progression():
     return (
         f"ЕГЭ (математика). Арифметическая прогрессия: a₁ = {a1}, d = {d}. Найдите a{n}.",
         str(an),
+    )
+
+
+def _ege_math_n4_derivative():
+    """ЕГЭ №4 — производная / исследование функции (простые многочлены)."""
+    if random.random() < 0.5:
+        k = random.randint(2, 9)
+        x0 = random.randint(1, 6)
+        return (
+            f"ЕГЭ (математика), задание 4. f(x) = {k}x³. Найдите f'({x0}).",
+            str(3 * k * x0 * x0),
+        )
+    a, b = random.randint(2, 8), random.randint(1, 8)
+    x0 = random.randint(1, 5)
+    return (
+        f"ЕГЭ (математика), задание 4. f(x) = {a}x² + {b}x. Найдите f'({x0}).",
+        str(2 * a * x0 + b),
+    )
+
+
+def _ege_math_n5_stereo():
+    """ЕГЭ №5 — стереометрия (объёмы призм/цилиндров)."""
+    if random.random() < 0.5:
+        a, b, h = random.randint(2, 9), random.randint(2, 9), random.randint(2, 12)
+        return (
+            f"ЕГЭ (математика), задание 5. Прямоугольный параллелепипед {a}×{b}×{h}. Объём?",
+            str(a * b * h),
+        )
+    r, h = random.randint(2, 8), random.randint(4, 14)
+    return (
+        f"ЕГЭ (математика), задание 5. Цилиндр: r = {r}, h = {h}, V = πr²h. π≈3.14, объём округлите до целого.",
+        str(int(round(3.14 * r * r * h))),
+    )
+
+
+def _ege_math_n10_probability():
+    """ЕГЭ №10 — вероятность."""
+    if random.random() < 0.5:
+        return "ЕГЭ (математика), задание 10. Бросают игральный кубик. Вероятность выпадения числа, кратного 3 (ответ дробью a/b).", "1/3"
+    m, n = random.randint(1, 5), random.randint(6, 12)
+    g = math.gcd(m, n)
+    return (
+        f"ЕГЭ (математика), задание 10. В урне {n} шаров, из них {m} белых. Вероятность вынуть белый (дробь a/b в несократимом виде).",
+        f"{m//g}/{n//g}",
     )
 
 
@@ -274,17 +396,17 @@ def _ege_inf_bin_hex():
     if random.random() < 0.5:
         n = random.randint(40, 255)
         bits = bin(n)[2:]
-        return f"ЕГЭ (информатика). Двоичная запись {bits} — число в десятичной СС?", str(n)
+        return f"ЕГЭ (информатика), задание 4. Двоичная запись {bits} — число в десятичной СС?", str(n)
     n = random.randint(50, 400)
     h = hex(n)[2:].upper()
-    return f"ЕГЭ (информатика). Шестнадцатеричное {h} в десятичной СС?", str(n)
+    return f"ЕГЭ (информатика), задание 4. Шестнадцатеричное {h} в десятичной СС?", str(n)
 
 
 def _ege_inf_memory():
     pool = [
-        ("ЕГЭ (информатика). Сколько байт в 4 Кбайт?", str(4 * 1024)),
-        ("ЕГЭ (информатика). 2^16 = ?", str(65536)),
-        ("ЕГЭ (информатика). Сколько Кбайт в 1 Мбайт?", str(1024)),
+        ("ЕГЭ (информатика), задание 11. Сколько байт в 4 Кбайт?", str(4 * 1024)),
+        ("ЕГЭ (информатика), задание 11. 2^16 = ?", str(65536)),
+        ("ЕГЭ (информатика), задание 11. Сколько Кбайт в 1 Мбайт?", str(1024)),
     ]
     return random.choice(pool)
 
@@ -295,54 +417,244 @@ def _ege_inf_ip_subnet():
     n = 32 - host_bits
     count = 2**host_bits
     return (
-        f"ЕГЭ (информатика). В IPv4 маска /{n} оставляет {host_bits} бит под хост. Сколько IP-адресов в подсети (включая сеть и broadcast)?",
+        f"ЕГЭ (информатика), задание 7. В IPv4 маска /{n} оставляет {host_bits} бит под хост. Сколько IP-адресов в подсети (включая сеть и broadcast)?",
         str(count),
     )
 
 
-def get_task(exam_type, subject):
+def _ege_inf_task4_numsys():
+    """ЕГЭ №4 — системы счисления (упрощённые варианты)."""
+    if random.random() < 0.45:
+        n = random.randint(25, 200)
+        b = random.choice([2, 8])
+        if b == 2:
+            s = bin(n)[2:]
+            return f"ЕГЭ (информатика), задание 4. Переведите число {s} из двоичной СС в десятичную.", str(n)
+        s = oct(n)[2:]
+        return f"ЕГЭ (информатика), задание 4. Переведите число {s} из восьмеричной СС в десятичную.", str(n)
+    n = random.randint(60, 500)
+    h = hex(n)[2:].upper()
+    return f"ЕГЭ (информатика), задание 4. Переведите число {h} из шестнадцатеричной СС в десятичную.", str(n)
+
+
+def _ege_inf_task7_network():
+    """ЕГЭ №7 — сети и адресация."""
+    if random.random() < 0.5:
+        host_bits = random.randint(4, 8)
+        mask = 32 - host_bits
+        usable = max(0, 2**host_bits - 2)
+        return (
+            f"ЕГЭ (информатика), задание 7. В подсети IPv4 с маской /{mask} сколько адресов можно назначить хостам (без адреса сети и broadcast)?",
+            str(usable),
+        )
+    k = random.randint(5, 14)
+    return (
+        f"ЕГЭ (информатика), задание 7. Сколько различных значений можно закодировать {k} битами?",
+        str(2**k),
+    )
+
+
+def _ege_inf_task11_info():
+    """ЕГЭ №11 — объём информации / передача данных."""
+    if random.random() < 0.5:
+        w, h = random.randint(120, 640), random.randint(80, 480)
+        colors = random.choice([16, 256, 65536])
+        bits = int(math.log2(colors))
+        raw = w * h * bits
+        kb = raw // 8 // 1024
+        if kb == 0:
+            kb = 1
+        return (
+            f"ЕГЭ (информатика), задание 11. Растровое изображение {w}×{h}, палитра {colors} цветов, без сжатия. Сколько целых Кбайт занимает (округлите вниз до целого Кбайт)?",
+            str(kb),
+        )
+    size_mb = random.randint(2, 40)
+    speed = random.choice([4, 8, 16, 32])
+    sec = (size_mb * 8 + speed - 1) // speed
+    return (
+        f"ЕГЭ (информатика), задание 11. Файл {size_mb} Мбайт передают по каналу {speed} Мбит/с (считайте 1 Мбайт = 8 Мбит). За сколько полных секунд передаётся файл?",
+        str(sec),
+    )
+
+
+def _oge_inf_n2_logic():
+    a, b = random.choice([0, 1]), random.choice([0, 1])
+    op = random.choice(["∧", "∨"])
+    if op == "∧":
+        return f"ОГЭ (информатика), задание 2. A={a}, B={b}. Чему равно A ∧ B (0 или 1)?", str(a & b)
+    return f"ОГЭ (информатика), задание 2. A={a}, B={b}. Чему равно A ∨ B (0 или 1)?", str(a | b)
+
+
+def _oge_inf_n3_memory():
+    n = random.randint(10, 80)
+    b = math.ceil(math.log2(n)) if n > 1 else 1
+    return f"ОГЭ (информатика), задание 3. Минимум сколько бит нужно для кодирования {n} различных значений?", str(b)
+
+
+def _oge_inf_n7_color():
+    w, h = random.randint(40, 200), random.randint(40, 200)
+    colors = random.choice([8, 16, 32])
+    bits = int(math.ceil(math.log2(colors)))
+    total_bits = w * h * bits
+    return (
+        f"ОГЭ (информатика), задание 7. Изображение {w}×{h} пикселей, {colors} цветов (минимум бит на пиксель). Сколько бит нужно без сжатия?",
+        str(total_bits),
+    )
+
+
+# Фото заданий ЕГЭ/ОГЭ (информатика): файл в static/exam_inf/, проверенный ответ
+_IMG = "c__Users_ask20_AppData_Roaming_Cursor_User_workspaceStorage_a6d3809320df5ab1a3eafd5256f589a0_images_image"
+EGE_INF_IMAGES = [
+    (f"{_IMG}-36c6fc3d-9961-4600-9d9d-df41fa04bd20.png", "26"),
+    (f"{_IMG}-fad9e8b3-ae25-4b45-978b-cd563988faf0.png", "8"),
+    (f"{_IMG}-df9f446c-cf26-421a-b482-f39a66278346.png", "22"),
+    (f"{_IMG}-fce33630-9369-487c-a7b8-5449cfaaee49.png", "22"),
+    (f"{_IMG}-06494b0e-0708-4b5a-9dbd-dae0ba1ddb35.png", "20"),
+    (f"{_IMG}-b871d04e-fae5-4fe0-b582-5daf58fa056f.png", "15"),
+    (f"{_IMG}-06c4c6f5-d477-4c27-8385-477a8b03221b.png", "6"),
+    (f"{_IMG}-db8765de-206d-475a-8327-27324f0eea5a.png", "67"),
+    (f"{_IMG}-a9a9058a-42d4-4ea8-aa8d-502791205a6d.png", "13"),
+    (f"{_IMG}-3c742cf1-4f70-4f9a-8eb9-4153e2fd8a6f.png", "8"),
+]
+# (файл, ответ, номер задания ОГЭ по подписи)
+OGE_INF_IMAGE_ROWS = [
+    (f"{_IMG}-ba3bf1ed-96ec-4ccb-a92b-9ed953bb1302.png", "6", "1"),
+    (f"{_IMG}-02663b72-58d7-486e-890e-7e4732b1c15c.png", "9", "1"),
+    (f"{_IMG}-108bb6e3-e375-4765-8599-9e2db2454b15.png", "6", "1"),
+    (f"{_IMG}-2f2538a5-8eec-4b1b-a324-83ad6f57c99b.png", "10", "1"),
+    (f"{_IMG}-525dfa6e-9fdb-4a93-8ce7-e342aa0e190d.png", "10", "1"),
+    (f"{_IMG}-626250a8-0c62-49d4-853b-c35caabea395.png", "5", "10"),
+    (f"{_IMG}-2faa52eb-6482-441b-94ac-caa5c72ae920.png", "16", "10"),
+    (f"{_IMG}-5b6a7257-a6bd-4eef-80dd-23e8807c90af.png", "32", "10"),
+    (f"{_IMG}-0e416154-e607-40aa-aadf-5487a0345824.png", "15", "10"),
+    (f"{_IMG}-2d0bdb93-aeca-4736-b924-24128bd64d40.png", "10", "10"),
+    (f"{_IMG}-291ed15c-5ab9-40e8-b65d-f205e8e1e46f.png", "21", "10"),
+    (f"{_IMG}-90641ddc-6b51-4b9f-a1a0-7b484b0cad33.png", "4", "10"),
+    (f"{_IMG}-23cdaccc-a640-4d18-8cec-86959ddcee83.png", "10", "10"),
+    (f"{_IMG}-d86fb451-f342-454f-b3d3-9210f0881bce.png", "9", "10"),
+    (f"{_IMG}-b2fc16af-17c2-4674-9a65-1ce384538a6a.png", "11", "10"),
+]
+
+
+def task_fingerprint(q):
+    m = re.search(r"/static/exam_inf/([^\"\\s>]+)", q)
+    if m:
+        return "img:" + m.group(1)
+    return "txt:" + str(hash(q))
+
+
+def _ege_inf_image():
+    fn, ans = random.choice(EGE_INF_IMAGES)
+    q = (
+        '<div class="task-with-img">'
+        "<p>ЕГЭ (информатика). Решите задачу по рисунку и таблице. Ответ — число или строка без пробелов, как в бланке.</p>"
+        f'<img src="/static/exam_inf/{fn}" alt="">'
+        "</div>"
+    )
+    return q, ans
+
+
+def _oge_inf_image():
+    fn, ans, num = random.choice(OGE_INF_IMAGE_ROWS)
+    q = (
+        '<div class="task-with-img">'
+        f"<p>ОГЭ (информатика), задание {num}. Решите по рисунку. Ответ — целое число (без пробелов).</p>"
+        f'<img src="/static/exam_inf/{fn}" alt="">'
+        "</div>"
+    )
+    return q, ans
+
+
+def _oge_inf_n1_bin_dec():
+    q, a = _oge_inf_bin_dec()
+    return "ОГЭ (информатика), задание 1. " + q.split(".", 1)[-1].strip(), a
+
+
+def _oge_inf_n1_dec_bin():
+    q, a = _oge_inf_dec_bin()
+    return "ОГЭ (информатика), задание 1. " + q.split(".", 1)[-1].strip(), a
+
+
+def get_task(exam_type, subject, avoid_fingerprints=None):
     if subject == "math":
         if exam_type == "ege":
-            return random.choice(
-                [
-                    _ege_math_power,
-                    _ege_math_log2,
-                    _ege_math_vieta,
-                    _ege_math_derivative,
-                    _ege_math_comb,
-                    _ege_math_progression,
-                    _oge_math_arith,
-                ]
-            )()
-        return random.choice(
-            [
-                _oge_math_linear,
-                _oge_math_area,
-                _oge_math_percent_of,
-                _oge_math_discount,
-                _oge_math_gcd_lcm,
+            pool = [
+                _ege_math_n4_derivative,
+                _ege_math_n5_stereo,
+                _ege_math_n10_probability,
+                _ege_math_power,
+                _ege_math_log2,
+                _ege_math_vieta,
+                _ege_math_derivative,
+                _ege_math_comb,
+                _ege_math_progression,
                 _oge_math_arith,
             ]
-        )()
-    if exam_type == "ege":
-        return random.choice(
-            [
-                _ege_inf_bin_hex,
-                _ege_inf_memory,
-                _ege_inf_ip_subnet,
-                _oge_inf_bin_dec,
-                _oge_inf_dec_bin,
-            ]
-        )()
-    return random.choice(
-        [
-            _oge_inf_bin_dec,
-            _oge_inf_dec_bin,
-            _oge_inf_memory_bits,
-            _oge_inf_logic,
-            _oge_inf_static,
+            w = [4, 4, 4, 2, 2, 2, 2, 2, 2, 1]
+            return random.choices(pool, weights=w, k=1)[0]()
+        pool = [
+            _oge_math_n6_rational,
+            _oge_math_n8_quadratic,
+            _oge_math_n9_word,
+            _oge_math_n10_geometry,
+            _oge_math_n12_statistics,
+            _oge_math_n13_logic,
+            _oge_math_n19_coords,
+            _oge_math_linear,
+            _oge_math_area,
+            _oge_math_percent_of,
+            _oge_math_discount,
+            _oge_math_arith,
         ]
-    )()
+        w = [3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2]
+        return random.choices(pool, weights=w, k=1)[0]()
+    if exam_type == "ege":
+        pool = [
+            _ege_inf_image,
+            _ege_inf_task4_numsys,
+            _ege_inf_task7_network,
+            _ege_inf_task11_info,
+            _ege_inf_bin_hex,
+            _ege_inf_memory,
+            _ege_inf_ip_subnet,
+        ]
+        weights = [9, 4, 4, 4, 2, 1, 2]
+        for _ in range(55):
+            fn = random.choices(pool, weights=weights, k=1)[0]
+            q, a = fn()
+            if avoid_fingerprints is None or task_fingerprint(q) not in avoid_fingerprints:
+                return q, a
+        return q, a
+    pool = [
+        _oge_inf_image,
+        _oge_inf_n1_bin_dec,
+        _oge_inf_n1_dec_bin,
+        _oge_inf_n2_logic,
+        _oge_inf_n3_memory,
+        _oge_inf_n7_color,
+        _oge_inf_memory_bits,
+        _oge_inf_logic,
+        _oge_inf_static,
+    ]
+    weights = [14, 2, 2, 2, 2, 2, 2, 1, 1]
+    for _ in range(55):
+        fn = random.choices(pool, weights=weights, k=1)[0]
+        q, a = fn()
+        if avoid_fingerprints is None or task_fingerprint(q) not in avoid_fingerprints:
+            return q, a
+    return q, a
+
+
+def pick_game_task(game):
+    """Новый вопрос: сброс голосов за пропуск; для инф. — не повторять задания подряд."""
+    game["skip_votes"] = set()
+    ex, sb = game["exam_type"], game["subject"]
+    if sb != "inf":
+        return get_task(ex, sb, None)
+    hist = game.setdefault("task_fp_history", set())
+    q, a = get_task(ex, sb, hist)
+    hist.add(task_fingerprint(q))
+    return q, a
 
 
 @app.route('/')
@@ -423,7 +735,7 @@ def random_task():
         exam = 'oge'
     if subj not in ('math', 'inf'):
         subj = 'math'
-    q, a = get_task(exam, subj)
+    q, a = get_task(exam, subj, None)
     return jsonify({'task': q, 'answer': a})
 
 
@@ -479,14 +791,15 @@ def handle_find_game(data):
         join_room(room_id, sid=p1['sid']);
         join_room(room_id, sid=p2['sid'])
 
-        task_q, task_a = get_task(exam_type, subject)
         active_games[room_id] = {
             'finished': False, 'is_private': False, 'game_mode': 'classic', 'target_score': 3,
             'exam_type': exam_type, 'subject': subject,
-            'current_answer': task_a,
+            'current_answer': '',
             'scores': {p1['nickname']: 0, p2['nickname']: 0},
             'players': {p1['sid']: p1['nickname'], p2['sid']: p2['nickname']}
         }
+        task_q, task_a = pick_game_task(active_games[room_id])
+        active_games[room_id]['current_answer'] = task_a
         emit('game_start',
              {'task': task_q, 'opponent': p2['nickname'], 'room': room_id, 'target': 3, 'mode': 'classic'},
              room=p1['sid'])
@@ -553,18 +866,18 @@ def handle_join_private(data):
     game_room_id = f"priv_{uuid.uuid4().hex}"
     join_room(game_room_id, sid=p1['sid']);
     join_room(game_room_id, sid=p2['sid'])
-    task_q, task_a = get_task(exam_type, subject)
-
     base_time = 120 if exam_type == 'ege' else 60
 
     active_games[game_room_id] = {
         'finished': False, 'is_private': True, 'game_mode': mode, 'target_score': target,
         'round_time': base_time if mode == 'survival' else 600,
         'exam_type': exam_type, 'subject': subject,
-        'current_answer': task_a,
+        'current_answer': '',
         'scores': {p1['nickname']: 0, p2['nickname']: 0},
         'players': {p1['sid']: p1['nickname'], p2['sid']: p2['nickname']}
     }
+    task_q, task_a = pick_game_task(active_games[game_room_id])
+    active_games[game_room_id]['current_answer'] = task_a
     del private_rooms[r_name]
 
     emit('game_start',
@@ -587,7 +900,7 @@ def handle_answer(data):
 
         if game['game_mode'] == 'survival':
             game['round_time'] = max(10, int(game['round_time'] * 0.95))
-            new_q, new_a = get_task(game['exam_type'], game['subject'])
+            new_q, new_a = pick_game_task(game)
             game['current_answer'] = new_a
             emit('next_round', {'scores': game['scores'], 'task': new_q, 'round_time': game['round_time']},
                  room=room_id)
@@ -609,11 +922,31 @@ def handle_answer(data):
                                                   'scores': game['scores'], 'winner': winner_nick}, room=loser_sid)
                 del active_games[room_id]
             else:
-                new_q, new_a = get_task(game['exam_type'], game['subject'])
+                new_q, new_a = pick_game_task(game)
                 game['current_answer'] = new_a
                 emit('next_round', {'scores': game['scores'], 'task': new_q}, room=room_id)
     else:
         emit('wrong_answer', room=request.sid)
+
+
+@socketio.on('vote_skip')
+def handle_vote_skip(data):
+    room_id, nickname = data.get('room'), (data.get('nickname') or '').strip()
+    if not room_id or not nickname or room_id not in active_games:
+        return
+    game = active_games[room_id]
+    if game['finished'] or nickname not in game['scores']:
+        return
+    game.setdefault('skip_votes', set()).add(nickname)
+    need = len(game['scores'])
+    emit('skip_vote_update', {'voted': list(game['skip_votes']), 'need': need}, room=room_id)
+    if len(game['skip_votes']) >= need:
+        new_q, new_a = pick_game_task(game)
+        game['current_answer'] = new_a
+        payload = {'scores': game['scores'], 'task': new_q, 'skipped': True}
+        if game['game_mode'] == 'survival':
+            payload['round_time'] = game['round_time']
+        emit('next_round', payload, room=room_id)
 
 
 @socketio.on('time_up')
